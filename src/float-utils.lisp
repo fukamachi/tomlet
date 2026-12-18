@@ -16,10 +16,11 @@
   #+clasp ext:double-float-positive-infinity
   #+abcl ext:double-float-positive-infinity
   #+allegro excl:*infinity-double*
+  #+miser miser-ext:double-float-positive-infinity
   #+lispworks (progn
                 (let ((bits (byte 64 0)))
                   (sys:make-typed-aref-vector 8)))
-  #-(or sbcl ccl ecl clasp abcl allegro lispworks)
+  #-(or sbcl ccl ecl clasp abcl allegro lispworks miser)
   (error "Positive infinity not supported on this implementation")
   "Positive infinity as a double-float")
 
@@ -30,8 +31,9 @@
   #+clasp ext:double-float-negative-infinity
   #+abcl ext:double-float-negative-infinity
   #+allegro excl:*negative-infinity-double*
+  #+miser miser-ext:double-float-negative-infinity
   #+lispworks (- double-float-positive-infinity)
-  #-(or sbcl ccl ecl clasp abcl allegro lispworks)
+  #-(or sbcl ccl ecl clasp abcl allegro lispworks miser)
   (error "Negative infinity not supported on this implementation")
   "Negative infinity as a double-float")
 
@@ -50,9 +52,11 @@
   (/ 0.0d0 0.0d0)
   #+allegro
   excl::*nan-double*
+  #+miser
+  (miser-ext:make-double-float #x7ff80000 0)
   #+lispworks
   (sys:make-typed-aref-vector 8)
-  #-(or sbcl ccl ecl clasp abcl allegro lispworks)
+  #-(or sbcl ccl ecl clasp abcl allegro lispworks miser)
   (error "NaN not supported on this implementation")
   "Not-a-Number as a double-float")
 
