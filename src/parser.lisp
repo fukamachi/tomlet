@@ -672,12 +672,29 @@
 
 ;;; Main Parser Entry Points
 
+(defun check-scalar-values (string)
+  "Signal TOML-PARSE-ERROR at the first surrogate code point in STRING.
+A TOML document is UTF-8, which encodes only Unicode scalar values, so a
+lone surrogate (#xD800-#xDFFF) cannot appear in a valid one. Lisp strings
+may hold them: code-char accepts them everywhere, and some implementations
+decode surrogates encoded in UTF-8 bytes (WTF-8) instead of rejecting them."
+  (let ((position (position-if (lambda (ch) (<= #xD800 (char-code ch) #xDFFF))
+                               string)))
+    (when position
+      (let ((line-start (let ((nl (position #\Newline string :end position :from-end t)))
+                          (if nl (1+ nl) 0))))
+        (error 'types:toml-parse-error
+               :message (format nil "Surrogate code point U+~4,'0X is not a Unicode scalar value"
+                                (char-code (char string position)))
+               :line (1+ (count #\Newline string :end position))
+               :column (1+ (- position line-start)))))))
+
 (defun parse (string)
   "Parse a TOML v1.0.0 string and return a hash table."
   (check-type string string)
-  ;; Note: UTF-8 validation happens at the file reading layer in SBCL.
-  ;; Invalid UTF-8 byte sequences cause stream decoding errors before
-  ;; the string reaches this function, so no additional validation is needed.
+  ;; Invalid UTF-8 bytes are rejected by the file reading layer, but a
+  ;; string can still hold surrogate code points: reject them here.
+  (check-scalar-values string)
   (let* ((lex (lexer:make-lexer :input string))
          (state (make-parser-state :lexer lex)))
     ;; Get the first token - use :key context since top-level is either table header or key

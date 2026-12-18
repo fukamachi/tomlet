@@ -126,6 +126,25 @@
       (ok (= (gethash "key1" result) 1))
       (ok (= (gethash "key2" result) 2)))))
 
+(deftest test-surrogate-code-points
+  (testing "A lone surrogate anywhere in the document is rejected"
+    (dolist (code '(#xD800 #xDBFF #xDC00 #xDFFF))
+      (let ((ch (string (code-char code))))
+        (ok (signals (tomlet:parse (concatenate 'string "# " ch)) 'tomlet:toml-parse-error))
+        (ok (signals (tomlet:parse (concatenate 'string "a = \"" ch "\"")) 'tomlet:toml-parse-error))
+        (ok (signals (tomlet:parse (concatenate 'string "'" ch "' = 1")) 'tomlet:toml-parse-error)))))
+  (testing "The error names the line and column"
+    (handler-case (progn (tomlet:parse (format nil "a = 1~%b = \"x~C\"" (code-char #xD800)))
+                    (fail "no error"))
+      (tomlet:toml-parse-error (e)
+        (ok (eql 2 (tomlet:toml-parse-error-line e)))
+        (ok (eql 7 (tomlet:toml-parse-error-column e))))))
+  (testing "Characters around the surrogate range still parse"
+    (ok (string= (string (code-char #xD7FF))
+                 (gethash "a" (tomlet:parse (format nil "a = \"~C\"" (code-char #xD7FF))))))
+    (ok (string= (string (code-char #xE000))
+                 (gethash "a" (tomlet:parse (format nil "a = \"~C\"" (code-char #xE000))))))))
+
 (deftest test-whitespace-handling
   (testing "Extra whitespace around equals"
     (let ((result (tomlet:parse "key   =   \"value\"")))
